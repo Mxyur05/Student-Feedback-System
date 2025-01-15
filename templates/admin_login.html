@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Faculty / Principal Login - Student Feedback System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="header-left">FACULTY &amp; PRINCIPAL PORTAL</div>
+    <div class="header-center"><h1>Student Feedback System</h1></div>
+    <div class="nav-right">
+      <a href="{{ url_for('login') }}">Student Login</a>
+    </div>
+  </header>
+  <div class="section-header-bar">
+    <span class="section-locked-pill">DEPARTMENT-RESTRICTED FACULTY &amp; PRINCIPAL ACCESS</span>
+  </div>
+  <div class="auth-box">
+    <h2>Faculty / Principal Login</h2>
+    <p class="subtext">Select your assigned Branch / Department (or Principal Office) to sign in.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="POST" action="{{ url_for('admin_login') }}">
+      <div class="form-group">
+        <label for="department">Select Branch / Department *</label>
+        <select id="department" name="department" required>
+          <option value="PRINCIPAL">Principal / Administrative Office (All Branches)</option>
+          {% for code, label in branch_labels.items() %}
+            <option value="{{ code }}">{{ code }} &mdash; {{ label }} Faculty</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="username">Faculty / Principal Login ID *</label>
+        <input type="text" id="username" name="username" placeholder="Enter your assigned Login ID" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Password *</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn-full">Login to Department Portal</button>
+    </form>
+    <div class="notice-box">
+      <strong>Need a Faculty / Teacher Login ID?</strong><br>
+      Please contact the <strong>Principal / Administrative Office</strong> to provision your branch-specific teacher credentials.
+    </div>
+    <div class="auth-links">
+      <a href="{{ url_for('login') }}">&larr; Back to Student Login</a>
+    </div>
+  </div>
+</body>
+</html>

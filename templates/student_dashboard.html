@@ -1,0 +1,141 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard - Student Feedback System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="header-left">{{ student.branch }} &bull; {{ student.academic_year }}</div>
+    <div class="header-center"><h1>Student Feedback System</h1></div>
+    <div class="nav-right">
+      <span class="badge">{{ student.full_name }} ({{ student.roll_no }})</span>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </header>
+  <div class="container">
+    <div class="stats-strip">
+      <span><strong>Branch / Program:</strong> {{ branch_label }}</span>
+      <span><strong>Section:</strong> {{ student.academic_year }}</span>
+      <span><strong>Completed Forms:</strong> {{ status_data.total_completed }} / {{ status_data.total_required }}</span>
+      <span><strong>Pending ASAP:</strong> {{ status_data.total_pending }}</span>
+    </div>
+
+    {% if status_data.total_pending > 0 %}
+      <div class="urgent-banner">
+        <strong class="title">Notice: Pending Feedback Forms ({{ status_data.total_pending }} Remaining — Complete ASAP)</strong>
+        Please submit all pending Short &amp; Long evaluation forms for your <strong>{{ student.branch }} ({{ student.academic_year }})</strong> subjects at the earliest:
+        <ul>
+          {% for p in status_data.pending_by_form %}
+            <li><strong>{{ p.form_title }}:</strong> {{ p.subjects | join(', ') }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="alert success">All assigned feedback forms for {{ student.branch }} ({{ student.academic_year }}) have been completed. Thank you!</div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <h2>Select Feedback Form &amp; Submit Evaluation</h2>
+
+    {% if forms and active_form %}
+      <div class="mode-tabs">
+        {% for f in forms %}
+          <a href="{{ url_for('student_dashboard', form_id=f.id) }}" class="mode-tab {% if f.id == active_form.id %}active{% endif %}">
+            {{ f.title }} ({{ f.questions|length }} Qs)
+          </a>
+        {% endfor %}
+      </div>
+
+      {% if pending_subjects_for_active_form %}
+        <form method="POST" action="{{ url_for('student_dashboard', form_id=active_form.id) }}">
+          <input type="hidden" name="form_id" value="{{ active_form.id }}">
+
+          <div class="form-group">
+            <label for="subject">Select Subject ({{ student.branch }} &mdash; {{ student.academic_year }}) *</label>
+            <select id="subject" name="subject" required>
+              {% for sub in pending_subjects_for_active_form %}
+                <option value="{{ sub }}">{{ sub }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <p class="subtext">
+            Form Category: <strong>{{ active_form.form_type }} Form</strong> &mdash; Rate each criterion from <strong>1 (Poor)</strong> to <strong>5 (Excellent)</strong>.
+          </p>
+
+          <div class="question-list">
+            {% for q_text in active_form.questions %}
+              <div class="question-item">
+                <label for="q_{{ loop.index0 }}">{{ q_text }}</label>
+                <select id="q_{{ loop.index0 }}" name="q_{{ loop.index0 }}">
+                  <option value="5">5 - Excellent</option>
+                  <option value="4" selected>4 - Very Good</option>
+                  <option value="3">3 - Good</option>
+                  <option value="2">2 - Fair</option>
+                  <option value="1">1 - Poor</option>
+                </select>
+              </div>
+            {% endfor %}
+          </div>
+
+          <div class="form-group">
+            <label for="comments">
+              {% if active_form.require_review %}Final Written Review *{% else %}Additional Remarks / Suggestions (Optional){% endif %}
+            </label>
+            <textarea id="comments" name="comments" rows="4" placeholder="Write your constructive review or suggestions for this course..." {% if active_form.require_review %}required{% endif %}></textarea>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="is_anonymous" name="is_anonymous">
+            <label for="is_anonymous" style="margin:0; font-weight:normal;">Submit anonymously (mask my name and roll number in faculty reports)</label>
+          </div>
+
+          <button type="submit">Submit {{ active_form.title }}</button>
+        </form>
+      {% else %}
+        <div class="alert success">
+          You have completed <strong>{{ active_form.title }}</strong> for all {{ student.branch }} ({{ student.academic_year }}) subjects. Switch tabs above if any other form type is still pending.
+        </div>
+      {% endif %}
+    {% else %}
+      <p class="subtext">No active feedback forms are currently assigned to {{ student.branch }} ({{ student.academic_year }}).</p>
+    {% endif %}
+
+    <h2 style="margin-top:28px;">Your Submitted Feedback History</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Form Used</th>
+          <th>Type</th>
+          <th>Avg. Score</th>
+          <th>Visibility</th>
+          <th>Submitted At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in submitted_rows %}
+        <tr>
+          <td>{{ item.subject }}</td>
+          <td>{{ item.form_title }}</td>
+          <td>{{ item.form_type }}</td>
+          <td><strong>{{ item.avg_rating }} / 5</strong></td>
+          <td>{{ 'Anonymous' if item.is_anonymous else 'Named' }}</td>
+          <td>{{ item.submitted_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No feedback submitted yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

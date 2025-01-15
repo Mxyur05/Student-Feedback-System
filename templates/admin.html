@@ -1,0 +1,375 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ 'Principal Dashboard' if is_principal else staff_dept + ' Faculty Dashboard' }} - Student Feedback System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      {% if is_principal %}
+        PRINCIPAL &amp; ADMIN OFFICE
+      {% else %}
+        {{ staff_dept }} BRANCH SECTION
+      {% endif %}
+    </div>
+    <div class="header-center"><h1>Student Feedback System</h1></div>
+    <div class="nav-right">
+      <span class="badge">{{ session.faculty_name }} ({{ session.admin_username }})</span>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </header>
+
+  <div class="section-header-bar">
+    {% if is_principal %}
+      <span class="section-header-label">BRANCH SECTIONS:</span>
+      <a href="{{ url_for('admin_dashboard', branch='ALL') }}" class="section-tab {% if selected_branch == 'ALL' %}active{% endif %}">All Branches</a>
+      {% for code, label in branch_labels.items() %}
+        <a href="{{ url_for('admin_dashboard', branch=code) }}" class="section-tab {% if selected_branch == code %}active{% endif %}">{{ code }}</a>
+      {% endfor %}
+    {% else %}
+      <span class="section-locked-pill">
+        ACTIVE DEPARTMENT SECTION: {{ staff_dept }} &mdash; {{ branch_labels[staff_dept] }}
+      </span>
+    {% endif %}
+  </div>
+
+  <div class="container">
+    <div class="stats-strip">
+      <span><strong>Active Section:</strong> {{ 'All Departments (Principal View)' if selected_branch == 'ALL' else selected_branch + ' — ' + branch_labels[selected_branch] }}</span>
+      <span><strong>Students in Section:</strong> {{ student_pending_report|length }}</span>
+      <span><strong>Pending Submissions:</strong> {{ total_pending_across_students }}</span>
+      <span><strong>Submitted Responses:</strong> {{ rows|length }}</span>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <h2>1. Create Custom Feedback Form ({{ 'All or Specific Branch' if is_principal else staff_dept + ' Department Only' }})</h2>
+    <div class="panel-box">
+      <p class="subtext">
+        {% if is_principal %}
+          Create custom Short or Long feedback forms for all branches or a specific department and academic year.
+        {% else %}
+          Create custom Short or Long feedback forms exclusively for <strong>{{ staff_dept }} ({{ branch_labels[staff_dept] }})</strong> students.
+        {% endif %}
+      </p>
+      <form method="POST" action="{{ url_for('create_feedback_form') }}">
+        <div class="row">
+          <div class="form-group">
+            <label for="title">Form Title *</label>
+            <input type="text" id="title" name="title" placeholder="e.g. Mid-Sem Lab & Practical Evaluation" required>
+          </div>
+          <div class="form-group">
+            <label for="form_type">Form Length / Category *</label>
+            <select id="form_type" name="form_type">
+              <option value="Short">Short Form (Quick Evaluation)</option>
+              <option value="Long">Long Form (Detailed Evaluation)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label for="target_branch">Target Branch / Program</label>
+            {% if is_principal %}
+              <select id="target_branch" name="target_branch">
+                <option value="ALL">All Branches &amp; Programs</option>
+                {% for code, label in branch_labels.items() %}
+                  <option value="{{ code }}" {% if selected_branch == code %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <select id="target_branch" name="target_branch">
+                <option value="{{ staff_dept }}" selected>{{ staff_dept }} &mdash; {{ branch_labels[staff_dept] }}</option>
+              </select>
+            {% endif %}
+          </div>
+          <div class="form-group">
+            <label for="target_year">Target Academic Year</label>
+            <select id="target_year" name="target_year">
+              <option value="ALL">All Years</option>
+              <option value="Year 1">Year 1</option>
+              <option value="Year 2">Year 2</option>
+              <option value="Year 3">Year 3</option>
+              <option value="Year 4">Year 4</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="questions_text">Evaluation Questions (Enter one question per line — each rated 1 to 5) *</label>
+          <textarea id="questions_text" name="questions_text" rows="5" placeholder="1. Clarity of concepts taught in class&#10;2. Quality of practical / lab sessions&#10;3. Availability for doubt solving" required></textarea>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="require_review" name="require_review" checked>
+          <label for="require_review" style="margin:0; font-weight:normal;">Require a mandatory final written review at the end of this form</label>
+        </div>
+        <button type="submit">Publish Feedback Form</button>
+      </form>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Form Title</th>
+          <th>Category</th>
+          <th>Target Scope</th>
+          <th>Questions</th>
+          <th>Status</th>
+          <th>Created By</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in all_forms %}
+        <tr>
+          <td><strong>{{ f.title }}</strong></td>
+          <td>{{ f.form_type }}</td>
+          <td>{{ f.target_branch }} / {{ f.target_year }}</td>
+          <td>{{ f.question_count }} Qs</td>
+          <td>
+            {% if f.is_active == 1 %}
+              <span class="pill-done">ACTIVE</span>
+            {% else %}
+              <span class="pill-pending">PAUSED</span>
+            {% endif %}
+          </td>
+          <td>{{ f.created_by }}</td>
+          <td style="display:flex; gap:6px;">
+            {% if is_principal or f.target_branch == staff_dept %}
+              <form method="POST" action="{{ url_for('toggle_feedback_form', form_id=f.id) }}">
+                <button type="submit" class="btn-secondary">{{ 'Pause' if f.is_active == 1 else 'Activate' }}</button>
+              </form>
+              <form method="POST" action="{{ url_for('delete_feedback_form', form_id=f.id) }}">
+                <button type="submit" class="btn-danger">Delete</button>
+              </form>
+            {% else %}
+              <span style="color:#777; font-size:12px;">Institute-wide</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>2. Student Pending Feedback Monitor ({{ 'All Sections' if selected_branch == 'ALL' else selected_branch + ' Section' }})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Student Name</th>
+          <th>Branch &amp; Year</th>
+          <th>Progress</th>
+          <th>Status</th>
+          <th>Pending Forms &amp; Subjects</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in student_pending_report %}
+        <tr>
+          <td><strong>{{ item.student.roll_no }}</strong></td>
+          <td>{{ item.student.full_name }}</td>
+          <td>{{ item.student.branch }} &mdash; {{ item.student.academic_year }}</td>
+          <td>{{ item.completed }} / {{ item.required }}</td>
+          <td>
+            {% if item.pending_count > 0 %}
+              <span class="pill-pending">{{ item.pending_count }} PENDING ASAP</span>
+            {% else %}
+              <span class="pill-done">ALL COMPLETED</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if item.pending_by_form %}
+              {% for p in item.pending_by_form %}
+                <div><strong>{{ p.form_title }}:</strong> {{ p.subjects | join(', ') }}</div>
+              {% endfor %}
+            {% else %}
+              None
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No students registered in this branch section yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>3. Subject-Wise Rating Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Branch</th>
+          <th>Year</th>
+          <th>Subject</th>
+          <th>Form Type</th>
+          <th>Responses</th>
+          <th>Avg. Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in summary %}
+        <tr>
+          <td>{{ item.branch }}</td>
+          <td>{{ item.academic_year }}</td>
+          <td>{{ item.subject }}</td>
+          <td>{{ item.form_type }}</td>
+          <td>{{ item.total_responses }}</td>
+          <td><strong>{{ item.overall_avg }} / 5</strong></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No feedback submitted in this section yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2>4. Submitted Feedback Logs</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Student</th>
+          <th>Roll No</th>
+          <th>Branch / Year</th>
+          <th>Subject</th>
+          <th>Form</th>
+          <th>Avg.</th>
+          <th>Review / Remarks</th>
+          <th>Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.id }}</td>
+          <td>{{ 'Anonymous' if row.is_anonymous else row.student_name }}</td>
+          <td>{{ 'Hidden' if row.is_anonymous else row.roll_no }}</td>
+          <td>{{ row.branch }} ({{ row.academic_year }})</td>
+          <td>{{ row.subject }}</td>
+          <td>{{ row.form_title }}</td>
+          <td><strong>{{ row.avg_rating }} / 5</strong></td>
+          <td>{{ row.comments or '-' }}</td>
+          <td>{{ row.submitted_at }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('delete_feedback', feedback_id=row.id) }}">
+              <button type="submit" class="btn-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10">No entries found for this section.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if is_principal %}
+      <h2 id="office-section">5. Principal &amp; Administrative Office: Provision Faculty / Teacher Login (Restricted)</h2>
+      <div class="restricted-wrapper {% if not office_unlocked %}locked{% endif %}">
+        {% if not office_unlocked %}
+          <div class="lock-overlay">
+            <div class="lock-gate-card">
+              <h3>Restricted Access &mdash; Principal &amp; Admin Only</h3>
+              <p>This provisioning section is restricted to the Principal and Administrative Office. Enter your <strong>Principal ID Number</strong> and <strong>Authorized Name</strong> to unlock.</p>
+              <form method="POST" action="{{ url_for('unlock_office') }}">
+                <div class="form-group">
+                  <label for="office_admin_id">Principal / Admin ID Number *</label>
+                  <input type="text" id="office_admin_id" name="office_admin_id" placeholder="Enter Principal ID Number" required>
+                </div>
+                <div class="form-group">
+                  <label for="office_admin_name">Authorized Name *</label>
+                  <input type="text" id="office_admin_name" name="office_admin_name" placeholder="Enter Authorized Name" required>
+                </div>
+                <button type="submit" class="btn-full">Verify &amp; Unlock Provisioning</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="{% if not office_unlocked %}blurred-content{% else %}unlocked-content{% endif %}">
+          {% if office_unlocked %}
+            <div class="unlocked-bar">
+              <span><strong>Verified Principal / Administrative Office Access Active</strong></span>
+              <form method="POST" action="{{ url_for('lock_office') }}">
+                <button type="submit" class="btn-secondary">Lock Section</button>
+              </form>
+            </div>
+          {% endif %}
+
+          <p class="subtext">Create department-restricted teacher logins (each teacher can only access their assigned branch section).</p>
+          <form method="POST" action="{{ url_for('create_faculty') }}">
+            <div class="row">
+              <div class="form-group">
+                <label for="faculty_name">Faculty / Staff Full Name *</label>
+                <input type="text" id="faculty_name" name="faculty_name" placeholder="e.g. Prof. S. Kulkarni" {% if office_unlocked %}required{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="access_level">Account Role *</label>
+                <select id="access_level" name="access_level">
+                  <option value="faculty" selected>Branch Faculty (Restricted to Selected Branch)</option>
+                  <option value="principal">Principal / Admin Office (All Branches)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="form-group">
+                <label for="department">Assigned Branch / Department *</label>
+                <select id="department" name="department">
+                  {% for code, label in branch_labels.items() %}
+                    <option value="{{ code }}">{{ code }} &mdash; {{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="username">Login ID *</label>
+                <input type="text" id="username" name="username" placeholder="e.g. prof.kulkarni" {% if office_unlocked %}required{% endif %}>
+              </div>
+              <div class="form-group">
+                <label for="password">Temporary Password *</label>
+                <input type="password" id="password" name="password" placeholder="Minimum 4 characters" {% if office_unlocked %}required{% endif %}>
+              </div>
+            </div>
+            <button type="submit">Create Faculty / Staff Login ID</button>
+          </form>
+
+          <table style="margin-top:18px; margin-bottom:0;">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Assigned Branch</th>
+                <th>Login ID</th>
+                <th>Provisioned On</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fac in faculty_list %}
+              <tr>
+                <td>{{ fac.faculty_name }}</td>
+                <td>{{ 'Principal / Admin' if fac.access_level == 'principal' else 'Branch Faculty' }}</td>
+                <td>{{ 'All Branches' if fac.department == 'ALL' else fac.department }}</td>
+                <td>{{ fac.username }}</td>
+                <td>{{ fac.created_at }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sliding Tag for Project Demo Verification (Principal Only) -->
+      <div class="sliding-demo-tag" onclick="this.classList.toggle('open')" title="Hover or click to view Principal Demo ID">
+        <div class="sliding-tag-tab">PRINCIPAL ID TAG</div>
+        <div class="sliding-tag-body">
+          <strong>Principal Unlock Credentials</strong>
+          <div>Principal ID: <code>{{ demo_principal_id }}</code></div>
+          <div style="margin-top:3px;">Authorized Name: <code>{{ demo_principal_name }}</code></div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</body>
+</html>

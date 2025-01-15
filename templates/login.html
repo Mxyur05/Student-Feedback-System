@@ -1,0 +1,82 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Login - Student Feedback System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="header-left">ACADEMIC QUALITY PORTAL</div>
+    <div class="header-center"><h1>Student Feedback System</h1></div>
+    <div class="nav-right">
+      <a href="{{ url_for('admin_login') }}">Faculty / Principal Login</a>
+    </div>
+  </header>
+  <div class="section-header-bar">
+    <span class="section-locked-pill">STUDENT PORTAL &bull; BRANCH-ISOLATED ACCESS</span>
+  </div>
+  <div class="auth-box">
+    <h2>Student Login</h2>
+    <p class="subtext">Select your Branch &amp; Academic Year and enter your Roll Number to log in.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="POST" action="{{ url_for('login') }}">
+      <div class="row">
+        <div class="form-group">
+          <label for="branch">Branch / Program *</label>
+          <select id="branch" name="branch" onchange="syncYears()" required>
+            {% for code, label in branch_labels.items() %}
+              <option value="{{ code }}" {% if code == 'Comps' %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="academic_year">Academic Year *</label>
+          <select id="academic_year" name="academic_year" required>
+            <option value="Year 1">Year 1</option>
+            <option value="Year 2" selected>Year 2</option>
+            <option value="Year 3">Year 3</option>
+            <option value="Year 4">Year 4</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="roll_no">Roll Number *</label>
+        <input type="text" id="roll_no" name="roll_no" placeholder="e.g. 101 or COMPS-204" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Password *</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn-full">Login to Student Portal</button>
+    </form>
+    <div class="auth-links">
+      <a href="{{ url_for('register') }}">New Student? Register Here</a>
+      <a href="{{ url_for('admin_login') }}">Faculty / Principal &rarr;</a>
+    </div>
+  </div>
+  <script>
+    const branchYears = {{ branch_years | tojson }};
+    function syncYears() {
+      const branch = document.getElementById("branch").value;
+      const yearSelect = document.getElementById("academic_year");
+      const allowed = branchYears[branch] || ["Year 1", "Year 2"];
+      const prev = yearSelect.value;
+      yearSelect.innerHTML = "";
+      allowed.forEach(yr => {
+        const opt = document.createElement("option");
+        opt.value = yr;
+        opt.textContent = yr;
+        if (yr === prev) opt.selected = true;
+        yearSelect.appendChild(opt);
+      });
+    }
+    syncYears();
+  </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Feedback System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Student Course &amp; Faculty Feedback Portal</h1>
+    <nav>
+      <a href="{{ url_for('index') }}" class="active">Submit Feedback</a>
+      <a href="{{ url_for('admin') }}">Faculty / Admin Summary</a>
+    </nav>
+  </header>
+  <div class="container">
+    <h2>Submit Course Feedback</h2>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <form method="POST" action="{{ url_for('index') }}">
+      <div class="row">
+        <div class="form-group">
+          <label for="student_name">Student Name (Optional)</label>
+          <input type="text" id="student_name" name="student_name" placeholder="Leave blank to submit anonymously">
+        </div>
+        <div class="form-group">
+          <label for="roll_no">Roll Number *</label>
+          <input type="text" id="roll_no" name="roll_no" placeholder="e.g. CE-304" required>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group">
+          <label for="semester">Semester</label>
+          <select id="semester" name="semester">
+            <option value="Sem 3" selected>Semester 3</option>
+            <option value="Sem 4">Semester 4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="subject">Subject *</label>
+          <select id="subject" name="subject" required>
+            {% for sub in subjects %}
+              <option value="{{ sub }}">{{ sub }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="form-group">
+          <label for="teaching_rating">Teaching Methodology (1 - 5)</label>
+          <select id="teaching_rating" name="teaching_rating">
+            <option value="5">5 - Excellent</option>
+            <option value="4" selected>4 - Very Good</option>
+            <option value="3">3 - Good</option>
+            <option value="2">2 - Fair</option>
+            <option value="1">1 - Needs Improvement</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="clarity_rating">Concept Clarity &amp; Pace (1 - 5)</label>
+          <select id="clarity_rating" name="clarity_rating">
+            <option value="5">5 - Excellent</option>
+            <option value="4" selected>4 - Very Good</option>
+            <option value="3">3 - Good</option>
+            <option value="2">2 - Fair</option>
+            <option value="1">1 - Needs Improvement</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="comments">Additional Suggestions / Remarks</label>
+        <textarea id="comments" name="comments" rows="3" placeholder="Share constructive feedback on lectures, labs, or pacing..."></textarea>
+      </div>
+      <button type="submit">Submit Feedback</button>
+    </form>
+  </div>
+</body>
+</html>
